@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>野球成績記録</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#8dbc d8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+  <div id="app">
+    <header>
+      <h1 id="page-title">試合</h1>
+    </header>
+
+    <main id="content">
+      <!-- Content will be injected by JavaScript -->
+    </main>
+
+    <nav>
+      <button class="nav-item active" onclick="app.switchTab('games')">
+        <span class="nav-icon">📅</span>
+        <span>試合</span>
+      </button>
+      <button class="nav-item" onclick="app.switchTab('players')">
+        <span class="nav-icon">👤</span>
+        <span>選手</span>
+      </button>
+      <button class="nav-item" onclick="app.switchTab('stats')">
+        <span class="nav-icon">📊</span>
+        <span>成績</span>
+      </button>
+      <button class="nav-item" onclick="app.switchTab('settings')">
+        <span class="nav-icon">⚙️</span>
+        <span>設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Templates for dynamic content -->
+  <template id="tpl-games">
+    <div class="section">
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1rem; margin-bottom:1.5rem;">
+        <button class="btn btn-primary" onclick="app.showAddGame()">＋ 試合記録 (後で)</button>
+        <button class="btn" style="background:var(--accent); color:white; border:none;"
+          onclick="app.startScorebookSetup()">🔴 試合開始 (実況)</button>
+      </div>
+      <div id="games-list">
+        <!-- Games list items -->
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-scorebook-setup">
+    <div class="section">
+      <h2 class="section-title">Step 1: メンバー選択</h2>
+      <div class="card" style="margin-bottom:1rem;">
+        <label style="font-size:0.8rem; color:var(--text-muted); display:block; margin-bottom:0.5rem;">対戦相手チーム名</label>
+        <input type="text" id="sb-opponent-name" placeholder="相手チーム名を入力" style="margin-bottom:0;">
+      </div>
+      <div class="card">
+        <div id="sb-player-select" style="display:grid; gap:0.5rem; max-height:300px; overflow-y:auto;"></div>
+        <div style="margin-top:1rem; border-top:1px solid rgba(255,255,255,0.1); padding-top:1rem;">
+          <input type="text" id="sb-temp-player-name" placeholder="助っ人名 (今回のみ)" style="margin-bottom:0.5rem;">
+          <button class="btn btn-block" onclick="app.addTempPlayerSB()">＋ 助っ人追加</button>
+        </div>
+      </div>
+      <div style="margin-top:1rem;">
+        <button class="btn btn-primary btn-block" onclick="app.proceedToOrderSB()">次へ (打順決定)</button>
+        <button class="btn btn-block" style="margin-top:0.5rem;" onclick="app.switchTab('games')">キャンセル</button>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-scorebook-order">
+    <div class="section">
+      <h2 class="section-title">Step 2: 打順決定</h2>
+      <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.5rem;">↑↓ボタンで打順を入れ替えてください</p>
+      <div id="sb-order-list" style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1.5rem;"></div>
+      <button class="btn btn-primary btn-block" onclick="app.startScorebookGame()">試合開始！</button>
+      <button class="btn btn-block" style="margin-top:0.5rem;" onclick="app.startScorebookSetup()">戻る</button>
+    </div>
+  </template>
+
+  <template id="tpl-scorebook-main">
+    <div class="sb-container">
+      <!-- Top: Score & Info -->
+      <div class="sb-header">
+        <div style="display:flex; align-items:center; gap:1rem; width:100%;">
+          <div style="flex:1;">
+            <div style="font-size:0.7rem; color:var(--text-muted);">自チーム</div>
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+              <button class="btn-xs" onclick="app.updateScore(-1, 0)">-</button>
+              <span id="sb-score-our" style="font-size:1.5rem; font-weight:700;">0</span>
+              <button class="btn-xs" onclick="app.updateScore(1, 0)">+</button>
+            </div>
+          </div>
+          <div style="font-size:1.5rem; color:var(--text-muted);">-</div>
+          <div style="flex:1; text-align:right;">
+            <div style="font-size:0.7rem; color:var(--text-muted);">相手チーム</div>
+            <div style="display:flex; align-items:center; justify-content:flex-end; gap:0.5rem;">
+              <button class="btn-xs" onclick="app.updateScore(0, -1)">-</button>
+              <span id="sb-score-opp" style="font-size:1.5rem; font-weight:700;">0</span>
+              <button class="btn-xs" onclick="app.updateScore(0, 1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Scorebook Table -->
+      <div class="sb-table-wrapper">
+        <table class="sb-table" id="sb-table">
+          <thead>
+            <tr id="sb-table-head">
+              <th class="sticky-col">打者</th>
+              <!-- JS will inject columns -->
+            </tr>
+          </thead>
+          <tbody id="sb-table-body">
+            <!-- JS will inject rows -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Current Batter Info -->
+      <div class="sb-batter-info" id="sb-current-batter-info"></div>
+
+      <!-- Bottom: Input Pad -->
+      <div class="sb-input-panel">
+        <div class="sb-btn-grid">
+          <!-- Row 1: Hits -->
+          <button class="sb-btn btn-hit" onclick="app.handleInput('SINGLE')">単打</button>
+          <button class="sb-btn btn-hit" onclick="app.handleInput('2B')">二塁打</button>
+          <button class="sb-btn btn-hit" onclick="app.handleInput('3B')">三塁打</button>
+          <button class="sb-btn btn-hit" onclick="app.handleInput('HR')">本塁打</button>
+
+          <!-- Row 2: Walk/Err -->
+          <button class="sb-btn" onclick="app.handleInput('BB')">四球</button>
+          <button class="sb-btn" onclick="app.handleInput('HBP')">死球</button>
+          <button class="sb-btn" onclick="app.handleInput('E')">エラー</button>
+          <button class="sb-btn" onclick="app.handleInput('ROE')">失出</button>
+
+          <!-- Row 3: Outs -->
+          <button class="sb-btn btn-out" onclick="app.handleInput('GO')">ゴロ</button>
+          <button class="sb-btn btn-out" onclick="app.handleInput('FO')">フライ</button>
+          <button class="sb-btn btn-out" onclick="app.handleInput('K')">三振</button>
+          <button class="sb-btn btn-out" onclick="app.handleInput('GIDP')">併殺</button>
+
+          <!-- Row 4: Sac/Controls -->
+          <button class="sb-btn btn-out" onclick="app.handleInput('SH')">犠打</button>
+          <button class="sb-btn btn-out" onclick="app.handleInput('SF')">犠飛</button>
+          <button class="sb-btn btn-c" onclick="app.undoLastLog()">Undo</button>
+          <button class="sb-btn btn-c" onclick="app.showScorebookMenu()">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RBI Modal (Overlay) -->
+    <div id="sb-rbi-modal" class="modal-overlay" style="display:none;">
+      <div class="modal-content">
+        <h3>打点は？</h3>
+        <div class="rbi-grid">
+          <button class="rbi-btn" onclick="app.commitRBI(0)">0</button>
+          <button class="rbi-btn" onclick="app.commitRBI(1)">1</button>
+          <button class="rbi-btn" onclick="app.commitRBI(2)">2</button>
+          <button class="rbi-btn" onclick="app.commitRBI(3)">3</button>
+          <button class="rbi-btn" onclick="app.commitRBI(4)">4</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-players">
+    <div class="section">
+      <button class="btn btn-primary btn-block" onclick="app.showAddPlayer()">＋ 選手を追加</button>
+      <div id="players-list" style="margin-top: 1.5rem;">
+        <!-- Players list items -->
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-stats">
+    <div class="section">
+      <h2 class="section-title">打者成績（通算）</h2>
+      <div class="card" style="padding: 0; overflow-x: auto;">
+        <table id="batting-stats">
+          <thead>
+            <tr>
+              <th>選手名</th>
+              <th>打率</th>
+              <th>打席</th>
+              <th>安打</th>
+              <th>HR</th>
+              <th>BB</th>
+              <th>四死球</th>
+              <th>SLG</th>
+              <th>打点</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <h2 class="section-title" style="margin-top: 2rem;">投手成績（通算）</h2>
+      <div class="card" style="padding: 0; overflow-x: auto;">
+        <table id="pitching-stats">
+          <thead>
+            <tr>
+              <th>選手名</th>
+              <th>防率</th>
+              <th>OUT</th>
+              <th>自責</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-settings">
+    <div class="section">
+      <h2 class="section-title">データ管理</h2>
+      <div class="card">
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:1rem;">
+          全てのデータをJSONファイルとして保存・復元できます。<br>
+          機種変更やバックアップにご利用ください。
+        </p>
+        <button class="btn btn-primary btn-block" onclick="app.exportData()">📤 データをエクスポート (保存)</button>
+        <div style="margin-top:1rem; border-top:1px solid rgba(255,255,255,0.1); padding-top:1rem;">
+          <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.5rem;">データを復元 (※現在のデータは上書きされます)</p>
+          <input type="file" id="import-file" style="display:none;" onchange="app.importData(this)">
+          <button class="btn btn-danger btn-block" onclick="document.getElementById('import-file').click()">📥 データをインポート
+            (復元)</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js');
+      });
+    }
+  </script>
+</body>
+
+</html>
